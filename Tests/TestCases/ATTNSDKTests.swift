@@ -2409,6 +2409,108 @@ final class ATTNSDKTests: XCTestCase {
         XCTAssertEqual(apiSpy.fetchInboxMessagesCallCount, 1, "concurrent first use must construct exactly one InboxManager")
     }
 
+    // MARK: - Inbox: inboxEnabled (MSDK-592)
+
+    func testInboxEnabled_defaultsToTrue() {
+        XCTAssertTrue(sut.inboxEnabled)
+    }
+
+    func testObjcBridge_exposesInboxEnabledAndKeepsExistingInitializers() {
+        let selectors = [
+            "initWithDomain:",
+            "initWithDomain:mode:",
+            "initWithDomain:mode:pushEnabled:",
+            "initWithDomain:mode:pushEnabled:inboxEnabled:",
+            "pushEnabled",
+            "inboxEnabled"
+        ]
+        for selector in selectors {
+            XCTAssertTrue(ATTNSDK.instancesRespond(to: NSSelectorFromString(selector)), "missing Objective-C selector \(selector)")
+        }
+    }
+
+    func testInbox_withDefaultConfig_loadsOnceTokenRegisters() async {
+        apiSpy.stubbedInboxMessagesResponses = [
+            InboxResponse(messages: [makeInboxMessage(id: "1")], nextPageToken: nil)
+        ]
+        registerTestPushToken()
+
+        let messages = await waitForInboxMessageIds(["1"])
+
+        XCTAssertEqual(messages, ["1"], "the inbox loads as before when inboxEnabled is left at its default")
+    }
+
+    func testInbox_whenInboxDisabled_startsOnEmptyInboxInsteadOfLoading() async {
+        let inboxDisabledSut = ATTNSDK(api: apiSpy, urlBuilder: creativeUrlProviderSpy, inboxEnabled: false)
+
+        let firstState = await firstInboxState(of: inboxDisabledSut)
+
+        guard case .loaded(let messages)? = firstState else {
+            return XCTFail("the first state must be an empty list, not .loading; got \(String(describing: firstState))")
+        }
+        XCTAssertTrue(messages.isEmpty)
+    }
+
+    func testInbox_whenInboxDisabled_makesNoRequestsEvenAfterTokenRegisters() async {
+        let inboxDisabledSut = ATTNSDK(api: apiSpy, urlBuilder: creativeUrlProviderSpy, inboxEnabled: false)
+        apiSpy.stubbedInboxMessagesResponses = [
+            InboxResponse(messages: [makeInboxMessage(id: "1")], nextPageToken: "next")
+        ]
+        apiSpy.stubbedUnreadCount = 3
+
+        // Open the inbox before a token exists, so a push-enabled inbox would hold its fetch for one.
+        await inboxDisabledSut.refreshInboxMessages()
+        inboxDisabledSut.registerDeviceToken(Data([0x01, 0x02, 0x03]), authorizationStatus: .authorized)
+        try? await Task.sleep(nanoseconds: 100_000_000)
+        await inboxDisabledSut.refreshInboxMessages()
+        await inboxDisabledSut.refreshInboxUnreadCount()
+        await inboxDisabledSut.loadMoreInboxMessages()
+        let messages = await inboxDisabledSut.allMessages
+        let unreadCount = await inboxDisabledSut.unreadCount
+
+        XCTAssertTrue(apiSpy.sendPushTokenWasCalled, "push still works: the token is registered")
+        XCTAssertEqual(apiSpy.fetchInboxMessagesCallCount, 0, "no messages request, even after the token registers")
+        XCTAssertEqual(apiSpy.fetchInboxUnreadCountCallCount, 0, "no unread-count request either")
+        XCTAssertTrue(messages.isEmpty)
+        XCTAssertEqual(unreadCount, 0)
+        XCTAssertEqual(inboxDisabledSut.inboxUnreadCount, 0)
+    }
+
+    func testInbox_whenInboxDisabled_identityChangeKeepsEmptyInboxAndMakesNoRequests() async {
+        let inboxDisabledSut = ATTNSDK(api: apiSpy, urlBuilder: creativeUrlProviderSpy, inboxEnabled: false)
+        inboxDisabledSut.registerDeviceToken(Data([0x01, 0x02, 0x03]), authorizationStatus: .authorized)
+        _ = await inboxDisabledSut.allMessages
+
+        inboxDisabledSut.clearUser()
+
+        let reachedEmpty = await waitForLoadedInboxState(of: inboxDisabledSut, ids: [])
+        try? await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertTrue(reachedEmpty, "a logout must leave a turned-off inbox empty, not loading")
+        XCTAssertEqual(apiSpy.fetchInboxMessagesCallCount, 0)
+        XCTAssertEqual(apiSpy.fetchInboxUnreadCountCallCount, 0)
+    }
+
+    func testInbox_whenPushDisabledAndInboxEnabled_staysOff() async {
+        // The inbox needs Attentive push, so pushEnabled false turns it off whatever inboxEnabled says.
+        let pushDisabledSut = ATTNSDK(api: apiSpy, urlBuilder: creativeUrlProviderSpy, pushEnabled: false, inboxEnabled: true)
+
+        let firstState = await firstInboxState(of: pushDisabledSut)
+        await pushDisabledSut.refreshInboxMessages()
+        await pushDisabledSut.refreshInboxUnreadCount()
+
+        guard case .loaded(let messages)? = firstState, messages.isEmpty else {
+            return XCTFail("the first state must be an empty list, not .loading; got \(String(describing: firstState))")
+        }
+        XCTAssertEqual(apiSpy.fetchInboxMessagesCallCount, 0)
+        XCTAssertEqual(apiSpy.fetchInboxUnreadCountCallCount, 0)
+    }
+
+    /// The state `sdk`'s inbox stream replays on subscription, which materializes the inbox.
+    private func firstInboxState(of sdk: ATTNSDK) async -> InboxState? {
+        var states = await sdk.inboxStateStream.makeAsyncIterator()
+        return await states.next()
+    }
+
     private func makeInboxMessage(id: String) -> Message {
         Message(id: id, title: "Title \(id)", body: "Body \(id)", timestamp: Date(), isRead: false)
     }

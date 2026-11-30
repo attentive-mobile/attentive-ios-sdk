@@ -332,7 +332,7 @@ Push notifications are **enabled by default** in the SDK. Before doing anything 
 
 ### If the user answers **no**
 
-Pass `pushEnabled: false` so the SDK skips push registration and app-launch / direct-open events. Update the init call:
+Pass `pushEnabled: false` so the SDK skips push registration and app-launch / direct-open events. This also turns off the inbox, which needs Attentive push. Update the init call:
 
 **Swift:**
 

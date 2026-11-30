@@ -1113,6 +1113,29 @@ final class InboxManagerTests: XCTestCase {
         XCTAssertEqual(messages.map(\.id), ["1"], "the held fetch still runs once a token is registered")
     }
 
+    func testDisabledManager_startsEmpty_andMakesNoRequestsWithAToken() async {
+        // MSDK-592: a turned-off inbox has a token here, so only the isEnabled gate stops requests.
+        apiSpy.stubbedInboxMessagesResponses = [
+            InboxResponse(messages: [makeMessage(id: "1")], nextPageToken: "next")
+        ]
+        let manager = InboxManager(api: apiSpy, identityProvider: identityProvider(), isEnabled: false)
+
+        guard case .loaded(let initial) = await manager.currentInboxStateForTesting, initial.isEmpty else {
+            return XCTFail("a turned-off inbox must start on an empty list, not .loading")
+        }
+        await manager.refresh()
+        await manager.refreshUnreadCount()
+        await manager.loadNextPage()
+        await manager.refreshDeferredForPushToken(pushToken: "fcm:abc")
+        let messages = await manager.allMessages
+        let unreadCount = await manager.unreadCount
+
+        XCTAssertTrue(messages.isEmpty)
+        XCTAssertEqual(unreadCount, 0)
+        XCTAssertEqual(apiSpy.fetchInboxMessagesCallCount, 0)
+        XCTAssertEqual(apiSpy.fetchInboxUnreadCountCallCount, 0)
+    }
+
     func testShowEmptyInboxWithoutPushToken_withTokenOrLoadedInbox_isNoOp() async {
         apiSpy.stubbedInboxMessagesResponses = [
             InboxResponse(messages: [makeMessage(id: "1")], nextPageToken: nil)

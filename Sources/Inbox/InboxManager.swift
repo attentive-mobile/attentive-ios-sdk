@@ -83,6 +83,11 @@ actor InboxManager {
     private let api: ATTNAPIProtocol
     private let identityProvider: InboxIdentityProvider
 
+    /// False when the host app turned the inbox off (`ATTNSDK.inboxEnabled` or `pushEnabled` is
+    /// false). Fixed for the manager's lifetime, since both flags are set at SDK init. When off, the
+    /// manager sends no requests and holds no fetches for a push token; see `requireIdentity`.
+    private let isEnabled: Bool
+
     /// Drained exactly once by `awaitInitialRefresh()` before the first `unreadCount` /
     /// `allMessages` read returns.
     private var initialRefreshTask: Task<Void, Never>?
@@ -202,12 +207,19 @@ actor InboxManager {
     init(
         api: ATTNAPIProtocol,
         identityProvider: @escaping InboxIdentityProvider,
-        unreadCountBox: UnreadCountBox = UnreadCountBox()
+        unreadCountBox: UnreadCountBox = UnreadCountBox(),
+        isEnabled: Bool = true
     ) {
         self.api = api
         self.identityProvider = identityProvider
         self.unreadCountBox = unreadCountBox
+        self.isEnabled = isEnabled
         self.dataDomain = identityProvider().domain
+        guard isEnabled else {
+            // Nothing will ever load, so start on an empty list instead of a spinner.
+            currentState = .loaded([])
+            return
+        }
         // Fetch the first page of messages and the unread count on construction so passive-badge
         // hosts (`sdk.unreadCount`) and stream/`allMessages` consumers both resolve without
         // needing to present `inboxView()`. Non-inbox hosts never construct the manager — see
@@ -346,7 +358,7 @@ actor InboxManager {
     }
 
     /// Shows an empty inbox in place of the first load's spinner when `ATTNSDK` knows no push token
-    /// is coming: push is disabled, or APNs registration failed. Without a token the inbox makes
+    /// is coming because APNs registration failed. Without a token the inbox makes
     /// no requests, so `.loading` would never resolve. Skipped fetches stay recorded, so a token
     /// registered later still loads the inbox.
     func showEmptyInboxWithoutPushToken() {
@@ -736,11 +748,17 @@ extension InboxManager {
     /// Every inbox endpoint requires a non-empty `visitor_id` and push token: the server
     /// identifies the inbox recipient by push token alone, so a request without one can't be
     /// served (it comes back as a 401). Returning nil (with a scoped log) keeps the six inbox
-    /// network methods aligned on a single guard instead of six near-copies.
+    /// network methods aligned on a single guard instead of six near-copies. That also makes it
+    /// the one place a turned-off inbox (`isEnabled == false`) is enforced.
     ///
     /// - Parameter deferring: The fetch to re-run once a push token is registered, if this one is
     ///   skipped for lack of one. `nil` for page loads and mutations, which aren't re-run.
     private func requireIdentity(context: String, deferring deferredFetch: DeferredFetch? = nil) -> InboxIdentitySnapshot? {
+        guard isEnabled else {
+            // Not held for a push token: a token registering later must not turn the inbox on.
+            Loggers.network.debug("Skipping \(context, privacy: .public): the inbox is turned off")
+            return nil
+        }
         let identity = identityProvider()
         guard !identity.visitorId.isEmpty else {
             Loggers.network.debug("Skipping \(context, privacy: .public): empty visitor ID")
