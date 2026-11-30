@@ -40,6 +40,7 @@
 		A048600000000000000486A0 /* ATTNPriceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A048600000000000000486A1 /* ATTNPriceTests.swift */; };
 		A9D1C312A0001000000000001 /* NSLock+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9D1C312A0001000000000002 /* NSLock+Extension.swift */; };
 		A9D1C312A0001000000000003 /* XCTestCase+Concurrency.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9D1C312A0001000000000004 /* XCTestCase+Concurrency.swift */; };
+		F3A5920A0B1C2D3E4F500001 /* ATTNSDK+Initializers.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3A5920A0B1C2D3E4F500002 /* ATTNSDK+Initializers.swift */; };
 		A9D1C315A0001000000000001 /* ATTNSDK+MarketingSubscriptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9D1C315A0001000000000002 /* ATTNSDK+MarketingSubscriptions.swift */; };
 		B3BFEE5456D75BD950B7225F /* ATTNCreativeEmailLead.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9C4F3D78CF3418685A26295 /* ATTNCreativeEmailLead.swift */; };
 		C5CCA4F9DA7B1776E059A8D2 /* ATTNTrackingConsentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99E5BC25023F678CDDC26183 /* ATTNTrackingConsentTests.swift */; };
@@ -203,6 +204,7 @@
 		A048600000000000000486A1 /* ATTNPriceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ATTNPriceTests.swift; sourceTree = "<group>"; };
 		A9D1C312A0001000000000002 /* NSLock+Extension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NSLock+Extension.swift"; sourceTree = "<group>"; };
 		A9D1C312A0001000000000004 /* XCTestCase+Concurrency.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "XCTestCase+Concurrency.swift"; sourceTree = "<group>"; };
+		F3A5920A0B1C2D3E4F500002 /* ATTNSDK+Initializers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ATTNSDK+Initializers.swift"; sourceTree = "<group>"; };
 		A9D1C315A0001000000000002 /* ATTNSDK+MarketingSubscriptions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ATTNSDK+MarketingSubscriptions.swift"; sourceTree = "<group>"; };
 		ACE66B363709C7B23032144D /* ATTNCreativeEmailLeadParser.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ATTNCreativeEmailLeadParser.swift; sourceTree = "<group>"; };
 		D9C4F3D78CF3418685A26295 /* ATTNCreativeEmailLead.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ATTNCreativeEmailLead.swift; sourceTree = "<group>"; };
@@ -566,6 +568,7 @@
 			isa = PBXGroup;
 			children = (
 				FBA9F9FC2C0A77AB00C65024 /* ATTNSDK.swift */,
+				F3A5920A0B1C2D3E4F500002 /* ATTNSDK+Initializers.swift */,
 				A9D1C315A0001000000000002 /* ATTNSDK+MarketingSubscriptions.swift */,
 				FBA9F9FD2C0A77AB00C65024 /* ATTNSDKMode.swift */,
 				9D7A59901D4190D5DF3B1AB9 /* ATTNTrackingConsent.swift */,
@@ -915,6 +918,7 @@
 				FBA9FA082C0A77AB00C65024 /* Dictionary+Extension.swift in Sources */,
 				FBA9FA152C0A77AB00C65024 /* ATTNOrder.swift in Sources */,
 				FBA9FA1A2C0A77AB00C65024 /* ATTNSDK.swift in Sources */,
+				F3A5920A0B1C2D3E4F500001 /* ATTNSDK+Initializers.swift in Sources */,
 				A9D1C315A0001000000000001 /* ATTNSDK+MarketingSubscriptions.swift in Sources */,
 				FBA9FA0E2C0A77AB00C65024 /* ATTNUserAgentBuilder.swift in Sources */,
 				0A83DEAE2F21A1AA003FD456 /* InboxManager.swift in Sources */,

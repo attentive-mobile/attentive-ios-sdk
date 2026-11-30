@@ -158,6 +158,7 @@ If another provider owns push on your app, pass `pushEnabled: false` at init. Th
 - **Not** request push permission, register with APNs, or store any push token.
 - **Not** observe `UIApplication.didBecomeActiveNotification`, so `handleRegularOpen` is never fired automatically.
 - Treat every push entry point (`registerForPushNotifications`, `registerDeviceToken`, `failedToRegisterForPush`, `handleRegularOpen`, `handleForegroundPush`, `handlePushOpen`) as a no-op if you call them.
+- Turn off the [inbox](#inbox), which needs Attentive push. It shows as empty and makes no requests, whatever `inboxEnabled` is set to.
 - Continue to support: `identify` and `clearUser`, events (Step 3), email/SMS subscriptions (Step 5), and creatives (Step 6).
 
 > [!NOTE]
@@ -645,6 +646,22 @@ if let url = attentiveSdk.consumeDeepLink() {
 
 > **Note:** The inbox is currently an MVP. Please contact your CSM to discuss access before enabling it in production.
 
+The inbox is on by default. To turn it off, pass `inboxEnabled: false` at init:
+
+#### Swift
+```swift
+ATTNSDK.initialize(domain: "myCompanyDomain", mode: .production, inboxEnabled: false) { result in
+  // ...
+}
+```
+
+#### Objective-C
+```objective-c
+ATTNSDK *sdk = [[ATTNSDK alloc] initWithDomain:@"myCompanyDomain" mode:@"production" pushEnabled:YES inboxEnabled:NO];
+```
+
+The inbox runs only when both `inboxEnabled` and `pushEnabled` are `true`, so `pushEnabled: false` turns it off too. When the inbox is off, the SDK sends no inbox requests, even after a push token registers. `inboxView()` and `inboxStateStream` show an empty inbox instead of a loading state, and the unread count stays at 0. The SDK logs a warning that names the flag that turned it off.
+
 An in-app message center that renders messages Attentive delivers to a user. Each message has a title, body, timestamp, read/unread state, and optionally an image and a deep-link URL. The SDK provides both a **drop-in UI** and a **reactive state stream** so you can build your own.
 
 > New installs automatically see messages targeted at the general audience — nothing needs to be wired up server-side for a user to have inbox content.
@@ -654,7 +671,7 @@ An in-app message center that renders messages Attentive delivers to a user. Eac
 - SDK initialized (see [Step 1](#step-1---sdk-initialization)). Inbox fetches are a no-op until a `visitorId` is available.
 - Attentive push set up: `pushEnabled` left at its default of `true`, with `registerDeviceToken(_:authorizationStatus:callback:)` and `failedToRegisterForPush(_:)` called from your app delegate. The inbox is tied to the device's push token, so inbox requests wait until one is registered and then run on their own.
   - **While waiting:** the inbox is in its loading state and the unread count stays at 0. A fresh install sees this until APNs returns the first token and Attentive has registered it. If you build your own UI from `inboxStateStream`, `.loading` can mean the inbox is waiting for a token.
-  - **When no token is coming:** with `pushEnabled: false`, or after `failedToRegisterForPush(_:)`, the inbox shows as empty instead and makes no requests. A token registered later still loads it.
+  - **When no token is coming:** after `failedToRegisterForPush(_:)`, the inbox shows as empty instead and makes no requests. A token registered later still loads it. With `pushEnabled: false` the inbox is off (see above).
 
 ### Option A — Drop-in UI
 
@@ -854,6 +871,7 @@ New pages and refreshed lists arrive as a new `.loaded` on `inboxStateStream`, s
 | `inboxView(style:onMessageTap:)` | SwiftUI drop-in |
 | `inboxViewController(style:onMessageTap:)` | UIKit drop-in |
 | `automaticallyOpensInboxDeepLinks: Bool` | SDK-driven URL opening on row tap (default `true`) |
+| `inboxEnabled: Bool` | Whether the inbox runs, set at init (default `true`; also needs `pushEnabled`) |
 
 For a working example, see `Bonni/AttentiveExample/ProductViewController.swift` (badge + push-to-open).
 

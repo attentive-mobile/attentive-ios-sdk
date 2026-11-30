@@ -104,7 +104,7 @@ public final class ATTNSDK: NSObject {
 
     @objc public internal(set) var domain: String
     private var mode: ATTNSDKMode
-    private var webViewHandler: ATTNWebViewHandling?
+    private(set) var webViewHandler: ATTNWebViewHandling?
 
     /// The visitor ID for the current user. Rotates when `clearUser()` is called.
     @objc public var visitorId: String { userIdentity.visitorId }
@@ -138,8 +138,19 @@ public final class ATTNSDK: NSObject {
     /// When `true` (default), the SDK acts as the device's push provider: it requests push
     /// permission, registers with APNs, tracks push tokens, and handles incoming push events.
     /// Set to `false` if another provider owns push on this device; the SDK will then skip
-    /// all push registration, token storage, and push-event handling.
+    /// all push registration, token storage, and push-event handling. The inbox needs Attentive
+    /// push, so `false` also turns off the inbox, whatever `inboxEnabled` is set to.
     @objc public let pushEnabled: Bool
+
+    /// When `true` (default), the inbox runs. Set to `false` to turn it off: the SDK sends no
+    /// inbox requests, the inbox shows as empty, and the unread count stays at 0. Contact your
+    /// CSM before using the inbox.
+    ///
+    /// The inbox runs only when both this and `pushEnabled` are `true`.
+    @objc public let inboxEnabled: Bool
+
+    /// Whether the inbox runs for this instance's configuration. Both flags are set at init.
+    private var isInboxOn: Bool { inboxEnabled && pushEnabled }
 
     /// Whether `record(event:)` should route through the v2 `/mobile` endpoint.
     /// Internal SDK code reads this directly; external callers use the deprecated
@@ -192,12 +203,14 @@ public final class ATTNSDK: NSObject {
 
     var urlOpener: ATTNURLOpening = ATTNApplicationURLOpener()
 
-    public init(domain: String, mode: ATTNSDKMode, pushEnabled: Bool = true) {
-        Loggers.creative.debug("Initializing ATTNSDK v\(ATTNConstants.sdkVersion, privacy: .public), Mode: \(mode.rawValue, privacy: .public), Domain: \(domain, privacy: .public), PushEnabled: \(pushEnabled, privacy: .public)")
+    /// Creates the SDK with an explicit inbox setting. See `inboxEnabled`.
+    public init(domain: String, mode: ATTNSDKMode, pushEnabled: Bool = true, inboxEnabled: Bool) {
+        Loggers.creative.debug("Initializing ATTNSDK v\(ATTNConstants.sdkVersion, privacy: .public), Mode: \(mode.rawValue, privacy: .public), Domain: \(domain, privacy: .public), PushEnabled: \(pushEnabled, privacy: .public), InboxEnabled: \(inboxEnabled, privacy: .public)")
 
         self.domain = domain
         self.mode = mode
         self.pushEnabled = pushEnabled
+        self.inboxEnabled = inboxEnabled
 
         self.userIdentity = .init()
         self.api = ATTNAPI(domain: domain)
@@ -246,52 +259,6 @@ public final class ATTNSDK: NSObject {
         pendingMarketingExpiryTimer = nil
         pendingMarketingRequests.removeAll()
     }
-
-    @objc(initWithDomain:)
-    public convenience init(domain: String) {
-        self.init(domain: domain, mode: .production)
-    }
-
-    @available(swift, deprecated: 0.6, message: "Please use init(domain:mode:pushEnabled:) instead.")
-    @objc(initWithDomain:mode:)
-    public convenience init(domain: String, mode: String) {
-        self.init(domain: domain, mode: ATTNSDKMode(rawValue: mode) ?? .production)
-    }
-
-    /// Objective-C initializer with push-provider opt-out. Pass `mode` as the raw value
-    /// of `ATTNSDKMode` ("debug" or "production"); unrecognized values default to production.
-    @objc(initWithDomain:mode:pushEnabled:)
-    public convenience init(domain: String, mode: String, pushEnabled: Bool) {
-        self.init(domain: domain, mode: ATTNSDKMode(rawValue: mode) ?? .production, pushEnabled: pushEnabled)
-    }
-
-    /// Async initializer that reports success/failure after background setup.
-    public static func initialize(
-        domain: String,
-        mode: ATTNSDKMode = .production,
-        pushEnabled: Bool = true,
-        completion: @escaping (Result<ATTNSDK, Error>) -> Void) {
-            if ATTNAPI.isInvalidDomain(domain) {
-                Loggers.creative.error("ATTNSDK initialization failed - invalid domain: \(domain, privacy: .public)")
-                DispatchQueue.main.async {
-                    completion(.failure(ATTNError.invalidDomain))
-                }
-                return
-            }
-            let sdk = ATTNSDK(domain: domain, mode: mode, pushEnabled: pushEnabled)
-            DispatchQueue.global(qos: .userInitiated).async {
-                let setupSucceeded = sdk.webViewHandler != nil
-                DispatchQueue.main.async {
-                    if setupSucceeded {
-                        Loggers.creative.debug("ATTNSDK async initialization successful - Visitor ID: \(sdk.userIdentity.visitorId, privacy: .public)")
-                        completion(.success(sdk))
-                    } else {
-                        Loggers.creative.error("ATTNSDK async initialization failed - webViewHandler setup unsuccessful")
-                        completion(.failure(ATTNError.initializationFailed))
-                    }
-                }
-            }
-        }
 
     // MARK: Public API
     @objc(identify:)
@@ -1240,13 +1207,13 @@ extension ATTNSDK {
         }
     }
 
-    /// Replaces `manager`'s first-load spinner with an empty inbox when no push token is coming:
-    /// push is disabled, or APNs registration failed and no token is cached. Otherwise the inbox
-    /// would sit on `.loading` for good, since it makes no requests without a token. The held
-    /// fetches stay recorded, so a token registered later still loads it.
+    /// Replaces `manager`'s first-load spinner with an empty inbox when no push token is coming
+    /// because APNs registration failed and no token is cached. Otherwise the inbox would sit on
+    /// `.loading` for good, since it makes no requests without a token. The held fetches stay
+    /// recorded, so a token registered later still loads it. A turned-off inbox (including
+    /// `pushEnabled` false) needs none of this: its manager starts on an empty list.
     private func showEmptyInboxIfPushTokenUnavailable(_ manager: InboxManager) {
-        let isPushTokenUnavailable = !pushEnabled
-            || (stateLock.withLock { didFailToRegisterForPush } && currentPushToken.isEmpty)
+        let isPushTokenUnavailable = stateLock.withLock { didFailToRegisterForPush } && currentPushToken.isEmpty
         guard isPushTokenUnavailable else { return }
         Task { await manager.showEmptyInboxWithoutPushToken() }
     }
@@ -1333,8 +1300,11 @@ fileprivate extension ATTNSDK {
         // lock across it doesn't call back into the SDK.
         let (manager, isNew) = inboxManagerLock.withLock { () -> (InboxManager, Bool) in
             if let existing = _inboxManager { return (existing, false) }
+            // Name the flag that turned the inbox off; `pushEnabled` wins when both are false.
             if !pushEnabled {
-                Loggers.network.warning("The inbox requires Attentive push. With pushEnabled false there is no push token, so the inbox makes no requests.")
+                Loggers.network.warning("The inbox requires Attentive push, so pushEnabled false turns it off. It shows as empty and makes no requests.")
+            } else if !inboxEnabled {
+                Loggers.network.warning("The inbox is turned off with inboxEnabled false. It shows as empty and makes no requests.")
             }
             // Passing `unreadCountBox` here (rather than letting the manager build its own default)
             // is what routes every write to `storedUnreadCount` back to `inboxUnreadCount` and the
@@ -1344,7 +1314,8 @@ fileprivate extension ATTNSDK {
                 identityProvider: { [weak self] in
                     self?.inboxIdentitySnapshot() ?? InboxIdentitySnapshot(visitorId: "", pushToken: "", email: nil, phone: nil, domain: "")
                 },
-                unreadCountBox: unreadCountBox
+                unreadCountBox: unreadCountBox,
+                isEnabled: isInboxOn
             )
             _inboxManager = manager
             return (manager, true)
@@ -1420,8 +1391,13 @@ extension ATTNSDK {
         self.webViewHandler = ATTNWebViewHandler(webViewProvider: self, creativeUrlBuilder: urlBuilder)
     }
 
-    convenience init(api: ATTNAPIProtocol, urlBuilder: ATTNCreativeUrlProviding? = nil, pushEnabled: Bool = true) {
-        self.init(domain: api.domain, mode: .production, pushEnabled: pushEnabled)
+    convenience init(
+        api: ATTNAPIProtocol,
+        urlBuilder: ATTNCreativeUrlProviding? = nil,
+        pushEnabled: Bool = true,
+        inboxEnabled: Bool = true
+    ) {
+        self.init(domain: api.domain, mode: .production, pushEnabled: pushEnabled, inboxEnabled: inboxEnabled)
         self.api = api
         guard let urlBuilder = urlBuilder else { return }
         self.webViewHandler = ATTNWebViewHandler(webViewProvider: self, creativeUrlBuilder: urlBuilder)
