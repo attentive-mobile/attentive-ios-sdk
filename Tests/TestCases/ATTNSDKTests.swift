@@ -2479,13 +2479,38 @@ final class ATTNSDKTests: XCTestCase {
     func testInbox_whenInboxDisabled_identityChangeKeepsEmptyInboxAndMakesNoRequests() async {
         let inboxDisabledSut = ATTNSDK(api: apiSpy, urlBuilder: creativeUrlProviderSpy, inboxEnabled: false)
         inboxDisabledSut.registerDeviceToken(Data([0x01, 0x02, 0x03]), authorizationStatus: .authorized)
-        _ = await inboxDisabledSut.allMessages
 
-        inboxDisabledSut.clearUser()
-
-        let reachedEmpty = await waitForLoadedInboxState(of: inboxDisabledSut, ids: [])
+        // With a push token, a logout resets the inbox and then refreshes the count from the
+        // `/user-update` callback. Waiting for the reset's own emission (not the replayed empty
+        // list) proves the reset ran.
+        let stateAfterReset = await inboxStateEmitted(by: inboxDisabledSut) { inboxDisabledSut.clearUser() }
+        // The count refresh runs on its own task; a request from it would land within this window.
         try? await Task.sleep(nanoseconds: 100_000_000)
-        XCTAssertTrue(reachedEmpty, "a logout must leave a turned-off inbox empty, not loading")
+
+        XCTAssertTrue(apiSpy.updateUserWasCalled, "the logout must take the /user-update path, which refreshes the count")
+        guard case .loaded(let messages)? = stateAfterReset else {
+            return XCTFail("the reset must leave a turned-off inbox on an empty list, not loading; got \(String(describing: stateAfterReset))")
+        }
+        XCTAssertTrue(messages.isEmpty)
+        XCTAssertEqual(apiSpy.fetchInboxMessagesCallCount, 0)
+        XCTAssertEqual(apiSpy.fetchInboxUnreadCountCallCount, 0)
+    }
+
+    func testInbox_whenInboxDisabled_domainChangeKeepsEmptyInboxAndMakesNoRequests() async {
+        let inboxDisabledSut = ATTNSDK(api: apiSpy, urlBuilder: creativeUrlProviderSpy, inboxEnabled: false)
+        inboxDisabledSut.registerDeviceToken(Data([0x01, 0x02, 0x03]), authorizationStatus: .authorized)
+
+        // A domain change drops the inbox state and then refreshes the count from the identity
+        // event's callback.
+        let stateAfterReset = await inboxStateEmitted(by: inboxDisabledSut) { inboxDisabledSut.update(domain: "newdomain") }
+        // The count refresh runs on its own task; a request from it would land within this window.
+        try? await Task.sleep(nanoseconds: 100_000_000)
+
+        XCTAssertTrue(apiSpy.sendUserIdentityCallbackWasCalled, "the identity event, whose callback refreshes the count, must be sent")
+        guard case .loaded(let messages)? = stateAfterReset else {
+            return XCTFail("the reset must leave a turned-off inbox on an empty list, not loading; got \(String(describing: stateAfterReset))")
+        }
+        XCTAssertTrue(messages.isEmpty)
         XCTAssertEqual(apiSpy.fetchInboxMessagesCallCount, 0)
         XCTAssertEqual(apiSpy.fetchInboxUnreadCountCallCount, 0)
     }
@@ -2509,6 +2534,28 @@ final class ATTNSDKTests: XCTestCase {
     private func firstInboxState(of sdk: ATTNSDK) async -> InboxState? {
         var states = await sdk.inboxStateStream.makeAsyncIterator()
         return await states.next()
+    }
+
+    /// Subscribes to `sdk`'s inbox state stream (materializing the inbox), runs `action`, and
+    /// returns the first state emitted after the replayed one, or nil if none arrives within
+    /// `timeout`. The stream buffers, so nothing emitted during `action` is missed.
+    private func inboxStateEmitted(by sdk: ATTNSDK, during action: () -> Void, timeout: TimeInterval = 2.0) async -> InboxState? {
+        let stream = await sdk.inboxStateStream
+        action()
+        return await withTaskGroup(of: InboxState?.self) { group in
+            group.addTask {
+                var states = stream.makeAsyncIterator()
+                _ = await states.next() // the state replayed on subscription
+                return await states.next()
+            }
+            group.addTask {
+                try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
     }
 
     private func makeInboxMessage(id: String) -> Message {

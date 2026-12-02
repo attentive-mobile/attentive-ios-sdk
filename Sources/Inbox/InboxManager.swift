@@ -755,7 +755,7 @@ extension InboxManager {
     ///   skipped for lack of one. `nil` for page loads and mutations, which aren't re-run.
     private func requireIdentity(context: String, deferring deferredFetch: DeferredFetch? = nil) -> InboxIdentitySnapshot? {
         guard isEnabled else {
-            // Not held for a push token: a token registering later must not turn the inbox on.
+            // Return before recording a held fetch: nothing should wait on a token for an inbox that's off.
             Loggers.network.debug("Skipping \(context, privacy: .public): the inbox is turned off")
             return nil
         }
