@@ -32,6 +32,7 @@
 		58D52E1D292EC52B00CF32DE /* ATTNSDKFramework.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 58332EC3292EC18800B1ECF3 /* ATTNSDKFramework.framework */; };
 		7C5CBBB7981899D2F38C79B1 /* ATTNErrorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 727FA3DD8D949A05D0E11F30 /* ATTNErrorTests.swift */; };
 		828F06CC44F9904E750E82E0 /* ATTNCreativeEmailLeadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD097C85C05A0980DA7DEBFE /* ATTNCreativeEmailLeadTests.swift */; };
+		C7A0F0E1A1B2C3D4E5F60701 /* ATTNCreativeCtaOpenedMessagesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A0F0E1A1B2C3D4E5F60702 /* ATTNCreativeCtaOpenedMessagesTests.swift */; };
 		993A29FB3120241C3A95FA95 /* ATTNTrackingConsent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D7A59901D4190D5DF3B1AB9 /* ATTNTrackingConsent.swift */; };
 		A044100000000000000441A0 /* ATTNAPINewEventEncodingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A044100000000000000441A1 /* ATTNAPINewEventEncodingTests.swift */; };
 		A044100000000000000441B0 /* ATTNv2DeeplinkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A044100000000000000441B1 /* ATTNv2DeeplinkTests.swift */; };
@@ -210,6 +211,7 @@
 		D9C4F3D78CF3418685A26295 /* ATTNCreativeEmailLead.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ATTNCreativeEmailLead.swift; sourceTree = "<group>"; };
 		DCF28F9F2D692A6A00A7164F /* ATTNWebViewHandlerUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ATTNWebViewHandlerUITests.swift; sourceTree = "<group>"; };
 		DD097C85C05A0980DA7DEBFE /* ATTNCreativeEmailLeadTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ATTNCreativeEmailLeadTests.swift; sourceTree = "<group>"; };
+		C7A0F0E1A1B2C3D4E5F60702 /* ATTNCreativeCtaOpenedMessagesTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ATTNCreativeCtaOpenedMessagesTests.swift; sourceTree = "<group>"; };
 		EAA7CCF9D9D01AB01BB9BA5D /* HTTPURLResponse+Extension.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "HTTPURLResponse+Extension.swift"; sourceTree = "<group>"; };
 		F934CE252D495029003021C3 /* ATTNWebViewHandlerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ATTNWebViewHandlerTests.swift; sourceTree = "<group>"; };
 		F939F2452D64DF75002CC012 /* ATTNCreativeStateManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ATTNCreativeStateManager.swift; sourceTree = "<group>"; };
@@ -529,6 +531,7 @@
 				727FA3DD8D949A05D0E11F30 /* ATTNErrorTests.swift */,
 				99E5BC25023F678CDDC26183 /* ATTNTrackingConsentTests.swift */,
 				DD097C85C05A0980DA7DEBFE /* ATTNCreativeEmailLeadTests.swift */,
+				C7A0F0E1A1B2C3D4E5F60702 /* ATTNCreativeCtaOpenedMessagesTests.swift */,
 			);
 			path = TestCases;
 			sourceTree = "<group>";
@@ -985,6 +988,7 @@
 				7C5CBBB7981899D2F38C79B1 /* ATTNErrorTests.swift in Sources */,
 				C5CCA4F9DA7B1776E059A8D2 /* ATTNTrackingConsentTests.swift in Sources */,
 				828F06CC44F9904E750E82E0 /* ATTNCreativeEmailLeadTests.swift in Sources */,
+				C7A0F0E1A1B2C3D4E5F60701 /* ATTNCreativeCtaOpenedMessagesTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -19,4 +19,11 @@ import Foundation
     @objc public static let notOpened = "CREATIVE_TRIGGER_STATUS_NOT_OPENED"
     /// Status passed to the `ATTNCreativeTriggerCompletionHandler` when the Creative is not closed due to an unknown exception
     @objc public static let notClosed = "CREATIVE_TRIGGER_STATUS_NOT_CLOSED"
+    /** Status passed to the `ATTNCreativeTriggerCompletionHandler` when the user taps the creative's
+     call-to-action and the SDK is about to open the Messages app. Reported at most once per
+     creative launch, before Messages opens and before `closed`. A `closed` without it means the
+     creative was dismissed without the CTA opening Messages. After a CTA tap the host app is
+     usually in the background, so `closed` may arrive late, or not at all if the app is killed.
+     */
+    @objc public static let ctaOpenedMessages = "CREATIVE_TRIGGER_STATUS_CTA_OPENED_MESSAGES"
 }

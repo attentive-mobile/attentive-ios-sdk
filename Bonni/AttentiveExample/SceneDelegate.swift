@@ -19,7 +19,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         // This delegate does not imply the connecting scene or session are new (see `application:configurationForConnectingSceneSession` instead).
         guard let windowScene = (scene as? UIWindowScene) else { return }
 
-        let window = UIWindow(windowScene: windowScene)
+        // POC — not for merge: a window that logs touches, for the on-device test.
+        let window = CtaPocTouchWindow(windowScene: windowScene)
 
         let rootVC = LoginViewController()
 
@@ -29,7 +30,15 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         self.window = window
         window.makeKeyAndVisible()
 
-        debugLogOverlay = DebugLogOverlay(windowScene: windowScene)
+        // POC — not for merge: the overlay is a second full-screen window, the main suspect
+        // for "nothing is tappable" on device, so it's off unless launched with `-ctaPocOverlay YES`.
+        if UserDefaults.standard.bool(forKey: "ctaPocOverlay") {
+            debugLogOverlay = DebugLogOverlay(windowScene: windowScene)
+            NSLog("[CTA-POC][diag] debug log overlay window installed")
+        } else {
+            NSLog("[CTA-POC][diag] debug log overlay window skipped")
+        }
+        CtaPocTouchDiagnostics.start(in: windowScene)
     }
 
     func sceneDidDisconnect(_ scene: UIScene) {

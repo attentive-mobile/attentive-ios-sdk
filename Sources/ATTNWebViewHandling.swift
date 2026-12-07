@@ -62,6 +62,11 @@ class ATTNWebViewHandler: NSObject, ATTNWebViewHandling {
     // messages arrive on the main thread, and launches clear it there.
     private var reportedLeadEmails = Set<String>()
 
+    // Whether `.ctaOpenedMessages` has been reported since the last launch, so a CTA that
+    // navigates to `sms:` more than once (a redirect, a double tap) reports it once. Main-thread
+    // only, like `reportedLeadEmails`.
+    private var didReportCtaOpenedMessages = false
+
     // Injectable for tests so the launching-timeout unit tests don't have to wait
     // the full 5s per case.
     let launchTimeoutInterval: TimeInterval
@@ -176,6 +181,7 @@ class ATTNWebViewHandler: NSObject, ATTNWebViewHandling {
                     webViewProvider.webView = nil
                 }
                 self.reportedLeadEmails.removeAll()
+                self.didReportCtaOpenedMessages = false
                 webViewProvider.webView = self.makeWebView(launchEpoch: epoch)
 
                 guard let webView = webViewProvider.webView as? CustomWebView else { return }
@@ -240,6 +246,17 @@ class ATTNWebViewHandler: NSObject, ATTNWebViewHandling {
             }
             self.detachAndNullWebView(logContext: "Teardown after \(reason)")
         }
+    }
+
+    /// Reports `.ctaOpenedMessages` to the trigger handler at most once per launch.
+    /// Called on the main thread from the navigation delegate, before Messages opens.
+    /// Internal (rather than private) so tests can drive it without a `WKNavigationAction`.
+    func reportCtaOpenedMessagesIfNeeded() {
+        guard !didReportCtaOpenedMessages else { return }
+        guard stateManager.getState() != .closed else { return }
+        didReportCtaOpenedMessages = true
+        Loggers.creative.debug("Creative CTA opened Messages")
+        webViewProvider?.triggerHandler?(ATTNCreativeTriggerStatus.ctaOpenedMessages)
     }
 
     /// JS reported the creative iframe is present. Gate the `.launching → .open`
@@ -353,6 +370,9 @@ extension ATTNWebViewHandler: WKNavigationDelegate {
 
         if url.scheme == "sms" {
             Loggers.creative.debug("Opening SMS URL externally: \(url, privacy: .public) - Visitor ID: \(self.userIdentity.visitorId, privacy: .public)")
+            // Report before handing off: once Messages opens the host app is usually suspended,
+            // so anything reported after the hand-off may arrive late or not at all.
+            reportCtaOpenedMessagesIfNeeded()
             UIApplication.shared.open(url)
             decisionHandler(.cancel)
         } else if let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" {

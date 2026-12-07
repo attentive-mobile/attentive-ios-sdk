@@ -152,6 +152,28 @@ class SettingsViewController: UIViewController {
         return button
     }()
 
+    // POC — not for merge.
+    private let ctaPocShowButton: UIButton = {
+        let button = UIButton(type: .system)
+        button.setTitle("CTA POC: show sign-up creative", for: .normal)
+        button.translatesAutoresizingMaskIntoConstraints = false
+        return button
+    }()
+
+    private let ctaPocCopyButton: UIButton = {
+        let button = UIButton(type: .system)
+        button.setTitle("CTA POC: copy report", for: .normal)
+        button.translatesAutoresizingMaskIntoConstraints = false
+        return button
+    }()
+
+    private let ctaPocResetButton: UIButton = {
+        let button = UIButton(type: .system)
+        button.setTitle("CTA POC: reset report", for: .normal)
+        button.translatesAutoresizingMaskIntoConstraints = false
+        return button
+    }()
+
     private let clearUserButton: UIButton = {
         let button = UIButton(type: .system)
         button.setTitle("Clear User", for: .normal)
@@ -391,6 +413,9 @@ class SettingsViewController: UIViewController {
         divider2.heightAnchor.constraint(equalToConstant: 1).isActive = true
         stackView.addArrangedSubview(divider2)
 
+        stackView.addArrangedSubview(ctaPocShowButton)
+        stackView.addArrangedSubview(ctaPocCopyButton)
+        stackView.addArrangedSubview(ctaPocResetButton)
         stackView.addArrangedSubview(showCreativeButton)
         stackView.addArrangedSubview(showPushPermissionButton)
         stackView.addArrangedSubview(sendLocalPushNotification)
@@ -421,6 +446,9 @@ class SettingsViewController: UIViewController {
                 cartDeepLinkButton,
                 clearUserButton,
                 clearCookiesButton,
+                ctaPocShowButton,
+                ctaPocCopyButton,
+                ctaPocResetButton,
                 copyVisitorIdButton,
                 copyDeviceTokenButton
             ]
@@ -465,6 +493,9 @@ class SettingsViewController: UIViewController {
         switchDomainButton.addTarget(self, action: #selector(switchDomainTapped), for: .touchUpInside)
         logOutButton.addTarget(self, action: #selector(logOutTapped), for: .touchUpInside)
         showCreativeButton.addTarget(self, action: #selector(showCreativeTapped), for: .touchUpInside)
+        ctaPocShowButton.addTarget(self, action: #selector(ctaPocShowTapped), for: .touchUpInside)
+        ctaPocCopyButton.addTarget(self, action: #selector(ctaPocCopyTapped), for: .touchUpInside)
+        ctaPocResetButton.addTarget(self, action: #selector(ctaPocResetTapped), for: .touchUpInside)
         showPushPermissionButton.addTarget(self, action: #selector(showPushPermissionTapped), for: .touchUpInside)
         sendLocalPushNotification.addTarget(self, action: #selector(sendLocalPushNotificationTapped), for: .touchUpInside)
         sendCustomEventButton.addTarget(self, action: #selector(sendCustomEventTapped), for: .touchUpInside)
@@ -596,7 +627,33 @@ class SettingsViewController: UIViewController {
             alert.addAction(UIAlertAction(title: "OK", style: .default))
             self?.present(alert, animated: true)
         }
-        sdk.trigger(self.view)
+        // POC: record every trigger status for the CTA POC report.
+        sdk.trigger(self.view, creativeId: Self.ctaPocCreativeId,
+                    handler: CtaPocRecorder.shared.startSession(label: "Show Creative, creative \(Self.ctaPocCreativeId)", domain: sdk.domain))
+    }
+
+    // MARK: CTA POC — not for merge.
+
+    /// The games domain's in-app sign-up unit (bubble, email page, then SMS page). Triggering by ID
+    /// bypasses fatigue, so the creative can be shown again and again.
+    private static let ctaPocCreativeId = "1230751"
+
+    @objc private func ctaPocShowTapped() {
+        let sdk = getAttentiveSdk()
+        let handler = CtaPocRecorder.shared.startSession(label: "creative \(Self.ctaPocCreativeId)", domain: sdk.domain)
+        sdk.trigger(self.view, creativeId: Self.ctaPocCreativeId, handler: handler)
+    }
+
+    @objc private func ctaPocCopyTapped() {
+        let report = CtaPocRecorder.shared.report()
+        UIPasteboard.general.string = report
+        NSLog("[CTA-POC] report copied:\n%@", report)
+        showToast(with: "CTA POC report copied")
+    }
+
+    @objc private func ctaPocResetTapped() {
+        CtaPocRecorder.shared.reset()
+        showToast(with: "CTA POC report cleared")
     }
 
     private func isValidDomain(_ domain: String) -> Bool {
