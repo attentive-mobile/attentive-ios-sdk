@@ -124,6 +124,27 @@ final class ATTNAPITests: XCTestCase {
         XCTAssertEqual(purchase.items[0].price.currency, ocMetadata["currency"] as? String)
     }
 
+    func testSendEvent_purchaseEventWithMultipleQuantities_cartTotalCountsQuantity() {
+        // Arrange
+        let sessionMock = NSURLSessionMock()
+        let api = ATTNAPI(domain: testDomain, urlSession: sessionMock)
+        let purchase = ATTNTestEventUtils.buildPurchaseWithTwoItems()
+        purchase.items[0].quantity = 2
+        purchase.items[1].quantity = 3
+        let userIdentity = ATTNTestEventUtils.buildUserIdentity()
+
+        // Act
+        api.send(event: purchase, userIdentity: userIdentity)
+
+        // Assert: every `p` request and the `oc` request carry the same
+        // price × quantity total (MSDK-598): 15.99 × 2 + 20.00 × 3 = 91.98.
+        XCTAssertEqual(3, sessionMock.urlCalls.count)
+        for url in sessionMock.urlCalls {
+            let metadata = ATTNTestEventUtils.getMetadataFromUrl(url: url)
+            XCTAssertEqual("91.98", metadata?["cartTotal"] as? String, url.absoluteString)
+        }
+    }
+
     func testSendEvent_purchaseEventWithTwoItems_threeRequestsAreSent() {
         // Arrange
         let sessionMock = NSURLSessionMock()

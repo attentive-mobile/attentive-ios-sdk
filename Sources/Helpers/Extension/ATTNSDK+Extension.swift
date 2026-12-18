@@ -32,12 +32,9 @@ extension ATTNSDK {
             }
             let products = purchase.items.map { product(from: $0, priceFormatter: purchase.priceFormatter) }
             let currency = purchase.items[0].price.currency
-            // Match the legacy /e computation exactly (sum of item prices,
-            // quantity-agnostic, formatted with 2 fraction digits) so flipping
-            // useV2Endpoint doesn't silently change historical totals.
-            let computedTotalNumber = purchase.items.reduce(NSDecimalNumber.zero) { total, item in
-                total.adding(item.price.amount)
-            }
+            // Same total and formatter as the legacy /e path (price × quantity,
+            // 2 fraction digits) so flipping useV2Endpoint doesn't change totals.
+            let computedTotalNumber = purchase.computedTotal
             let computedTotal = purchase.priceFormatter.string(from: computedTotalNumber) ?? computedTotalNumber.stringValue
             let cart = ATTNCartPayload(
                 from: purchase.cart,

@@ -16,7 +16,6 @@ extension ATTNPurchaseEvent: ATTNEventRequestProvider {
             return []
         }
 
-        var cartTotal = NSDecimalNumber.zero
         for item in items {
             var metadata = [String: Any]()
             item.addItem(toDictionary: &metadata, with: priceFormatter)
@@ -33,11 +32,9 @@ extension ATTNPurchaseEvent: ATTNEventRequestProvider {
                     eventNameAbbreviation: ATTNEventTypes.purchase
                 )
             )
-
-            cartTotal = cartTotal.adding(item.price.amount)
         }
 
-        let cartTotalString = priceFormatter.string(from: cartTotal)
+        let cartTotalString = priceFormatter.string(from: computedTotal)
         for eventRequest in eventRequests {
             eventRequest.metadata["cartTotal"] = cartTotalString
         }
@@ -62,5 +59,18 @@ extension ATTNPurchaseEvent: ATTNEventRequestProvider {
         )
 
         return eventRequests
+    }
+}
+
+// MARK: Internal Helpers
+extension ATTNPurchaseEvent {
+    /// The SDK-computed purchase total: the sum of `price × quantity` over all items
+    /// (MSDK-598). The legacy `/e` request and the v2 auto-conversion both read this,
+    /// so the two endpoints always send the same total and flipping
+    /// `isV2EndpointEnabled` doesn't change it.
+    var computedTotal: NSDecimalNumber {
+        items.reduce(NSDecimalNumber.zero) { total, item in
+            total.adding(item.price.amount.multiplying(by: NSDecimalNumber(value: item.quantity)))
+        }
     }
 }

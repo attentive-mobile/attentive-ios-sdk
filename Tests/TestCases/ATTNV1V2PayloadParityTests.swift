@@ -298,8 +298,8 @@ final class ATTNV1V2PayloadParityTests: XCTestCase {
         assertByteEqual(v1.metadata["cartId"] as? String, v2Cart?["cartId"] as? String, "cartId")
         assertByteEqual(v1.metadata["cartCoupon"] as? String, v2Cart?["cartCoupon"] as? String, "cartCoupon")
         assertByteEqual(v1.metadata["cartTotal"] as? String, v2Cart?["cartTotal"] as? String, "cartTotal")
-        // The v2 orderTotal must match the legacy cartTotal formula (MSDK-442
-        // decision: sum of item prices, quantity-agnostic, 2 fraction digits).
+        // The v2 orderTotal must match the legacy cartTotal (both read the
+        // shared price × quantity total, formatted with 2 fraction digits).
         assertByteEqual(v1.metadata["cartTotal"] as? String, metadata["orderTotal"] as? String, "orderTotal vs legacy cartTotal")
 
         guard let products = metadata["products"] as? [[String: Any]], products.count == 1 else {
@@ -310,7 +310,13 @@ final class ATTNV1V2PayloadParityTests: XCTestCase {
     }
 
     func testPurchase_multiItem_productsAndTotals_matchAcrossPaths() {
-        guard let (v1Purchases, v1OrderConfirmed, v2) = purchaseParity({ ATTNTestEventUtils.buildPurchaseWithTwoItems() }) else { return }
+        let makeEvent: () -> ATTNPurchaseEvent = {
+            let event = ATTNTestEventUtils.buildPurchaseWithTwoItems()
+            event.items[0].quantity = 2
+            event.items[1].quantity = 3
+            return event
+        }
+        guard let (v1Purchases, v1OrderConfirmed, v2) = purchaseParity(makeEvent) else { return }
         guard let metadata = v2.eventMetadata else { return }
 
         guard let products = metadata["products"] as? [[String: Any]], products.count == v1Purchases.count else {
@@ -322,9 +328,9 @@ final class ATTNV1V2PayloadParityTests: XCTestCase {
             assertProductParity(v1: v1.metadata, v2: product)
         }
 
-        // cartTotal is shared across every v1 request and must be quantity-agnostic
-        // (sum of unit prices) on both paths: 15.99 + 20.00 = 35.99.
-        let expectedTotal = "35.99"
+        // cartTotal is shared across every v1 request and counts quantity on
+        // both paths (MSDK-598): 15.99 × 2 + 20.00 × 3 = 91.98.
+        let expectedTotal = "91.98"
         let v2Cart = metadata["cart"] as? [String: Any]
         for v1 in v1Purchases {
             assertByteEqual(v1.metadata["cartTotal"] as? String, expectedTotal, "v1 cartTotal")
