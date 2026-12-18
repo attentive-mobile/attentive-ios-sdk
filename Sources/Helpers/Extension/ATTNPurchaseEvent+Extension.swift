@@ -68,9 +68,23 @@ extension ATTNPurchaseEvent {
     /// (MSDK-598). The legacy `/e` request and the v2 auto-conversion both read this,
     /// so the two endpoints always send the same total and flipping
     /// `isV2EndpointEnabled` doesn't change it.
+    ///
+    /// The arithmetic uses a handler that doesn't raise. With the default handler,
+    /// arithmetic on a non-finite price (an unparseable price string yields
+    /// `NSDecimalNumber.notANumber`) raises an Objective-C exception that Swift can't
+    /// catch, which crashes the host app. This handler returns NaN instead.
     var computedTotal: NSDecimalNumber {
-        items.reduce(NSDecimalNumber.zero) { total, item in
-            total.adding(item.price.amount.multiplying(by: NSDecimalNumber(value: item.quantity)))
+        let behavior = NSDecimalNumberHandler(
+            roundingMode: .plain,
+            scale: Int16(NSDecimalNoScale),
+            raiseOnExactness: false,
+            raiseOnOverflow: false,
+            raiseOnUnderflow: false,
+            raiseOnDivideByZero: false
+        )
+        return items.reduce(NSDecimalNumber.zero) { total, item in
+            let lineTotal = item.price.amount.multiplying(by: NSDecimalNumber(value: item.quantity), withBehavior: behavior)
+            return total.adding(lineTotal, withBehavior: behavior)
         }
     }
 }

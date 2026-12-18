@@ -1,6 +1,7 @@
 ## Unreleased
 ### Fixes
 - **Purchase totals now count item quantity** (MSDK-598). When the SDK computes a purchase total, it now adds up price × quantity for each item. It used to add each item's price once, so 2 × $10 was sent as $10. Totals for orders with any item quantity above 1 will go up. This changes `cartTotal` on the default endpoint, and `orderTotal` (plus `cartTotal` when you don't set `ATTNCart.cartTotal`) when `useV2Endpoint` is on. Totals you pass to `recordEvent(.purchase(...))` are unchanged.
+- A purchase event with a price that isn't a number (for example `NSDecimalNumber(string: "$12.99")`) no longer crashes the app when the SDK computes the total.
 
 ## [2.2.1](https://github.com/attentive-mobile/attentive-ios-sdk/compare/2.2.0...2.2.1) (2026-11-05)
 Fixes App Store rejections under Guideline 2.5.2: the SDK binary no longer contains the `itms-services` string. The SDK still never opens App Store, TestFlight or app-install deep links (any `itms`-prefixed scheme) itself; it still broadcasts them to your app.

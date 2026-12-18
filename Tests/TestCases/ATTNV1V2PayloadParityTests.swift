@@ -340,6 +340,27 @@ final class ATTNV1V2PayloadParityTests: XCTestCase {
         assertByteEqual(metadata["orderTotal"] as? String, expectedTotal, "v2 orderTotal")
     }
 
+    /// A price string the host can't parse (RN passes `NSDecimalNumber(string:)`
+    /// straight through, so "" or "$12.99" become `notANumber`) must not crash the
+    /// host app while the SDK computes the total. With the default decimal handler,
+    /// arithmetic on NaN raises an Objective-C exception that Swift can't catch.
+    func testPurchase_nonNumericPrice_doesNotCrash_andTotalsMatchAcrossPaths() {
+        let makeEvent: () -> ATTNPurchaseEvent = {
+            let valid = ATTNItem(productId: "1", productVariantId: "1-v", price: ATTNPrice(amount: NSDecimalNumber(string: "10.00"), currency: "USD"))
+            let invalid = ATTNItem(productId: "2", productVariantId: "2-v", price: ATTNPrice(amount: NSDecimalNumber(string: "$12.99"), currency: "USD"))
+            invalid.quantity = 2
+            return ATTNPurchaseEvent(items: [valid, invalid], order: ATTNOrder(orderId: "o-nan"))
+        }
+        guard let (v1Purchases, v1OrderConfirmed, v2) = purchaseParity(makeEvent) else { return }
+        guard let metadata = v2.eventMetadata else { return }
+
+        let v1Total = v1OrderConfirmed.metadata["cartTotal"] as? String
+        for v1 in v1Purchases {
+            assertByteEqual(v1.metadata["cartTotal"] as? String, v1Total, "v1 p cartTotal vs oc cartTotal")
+        }
+        assertByteEqual(v1Total, metadata["orderTotal"] as? String, "orderTotal across paths")
+    }
+
     /// Regression guard for price formatting: the legacy path formats prices with
     /// the POSIX 2-fraction-digit formatter ("10" → "10.00"). The v2 conversion
     /// must produce the identical string or historical numbers shift when hosts
