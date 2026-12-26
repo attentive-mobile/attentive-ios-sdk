@@ -1,0 +1,48 @@
+# Fails when .github/workflows/actions.lock is out of sync with the workflows.
+# Fix it by running `gh actions-lock --no-narrow` locally and committing the result.
+# Docs: https://gh.io/actions-lockfile
+name: verify-actions-lock
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  verify-actions-lock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github
+      - uses: github/gh-actions-lock@verify/v0.5.1
+        with:
+          args: --verify
+      # The lockfile doesn't cover job-level uses:, so reusable workflows from other
+      # repositories must be pinned to a full commit SHA.
+      - name: Check reusable workflow pins
+        run: |
+          set -euo pipefail
+          shopt -s dotglob
+          bad=""
+          for f in .github/workflows/*.yml .github/workflows/*.yaml; do
+            [ -f "$f" ] || continue
+            # GitHub matches workflow keys case-insensitively and resolves YAML aliases, so do the same.
+            refs=$(yq -r 'explode(.) | (to_entries[] | select(.key | downcase == "jobs") | .value | to_entries[] | .value | select(tag == "!!map") | to_entries[] | select(.key | downcase == "uses") | .value) // ""' "$f")
+            while IFS= read -r u; do
+              case "$u" in "" | ./* | '$/'*) continue ;; esac
+              [[ "$u" =~ @[0-9a-f]{40}$ ]] || bad+="$(printf '%s: %s' "$f" "$u")"$'\n'
+            done <<< "$refs"
+          done
+          if [ -n "$bad" ]; then
+            echo "::error::Pin reusable workflows from other repositories to a full commit SHA:"
+            printf '%s' "$bad"
+            exit 1
+          fi
