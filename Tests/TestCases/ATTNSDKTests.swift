@@ -1392,9 +1392,8 @@ final class ATTNSDKTests: XCTestCase {
     }
 
     func testSendEvent_v2Enabled_purchaseMultipleItems_computesCorrectTotal() {
-        // MSDK-442: v2 auto-convert matches the legacy /e formula
-        // (sum of item prices, quantity-agnostic) so flipping useV2Endpoint
-        // doesn't silently change historical totals.
+        // MSDK-598: v2 auto-convert uses the same price × quantity total as the
+        // legacy /e path, so flipping useV2Endpoint doesn't change totals.
         sut.isV2EndpointEnabled = true
         let item1 = ATTNItem(productId: "p1", productVariantId: "v1", price: ATTNPrice(amount: NSDecimalNumber(string: "10.00"), currency: "USD"))
         item1.quantity = 2
@@ -1408,12 +1407,13 @@ final class ATTNSDKTests: XCTestCase {
         XCTAssertTrue(apiSpy.sendNewEventWasCalled)
         XCTAssertEqual(apiSpy.sendNewEventCallCount, 1)
         let metadata = apiSpy.lastEventMetadata as? ATTNPurchaseMetadata
-        XCTAssertEqual(metadata?.orderTotal, "15.50")
+        XCTAssertEqual(metadata?.orderTotal, "36.50") // 10.00 × 2 + 5.50 × 3
     }
 
     func testSendEvent_v2Enabled_purchase_populatesCartTotalFromLegacyFormula() {
         // Regression guard for MSDK-442: v2 auto-convert emits a cartTotal
-        // computed from items so downstream systems don't see it empty.
+        // computed from items (price × quantity, MSDK-598) so downstream
+        // systems don't see it empty.
         sut.isV2EndpointEnabled = true
         let item1 = ATTNItem(productId: "p1", productVariantId: "v1", price: ATTNPrice(amount: NSDecimalNumber(string: "10.00"), currency: "USD"))
         item1.quantity = 2
@@ -1427,7 +1427,7 @@ final class ATTNSDKTests: XCTestCase {
         sut.send(event: event)
 
         let metadata = apiSpy.lastEventMetadata as? ATTNPurchaseMetadata
-        XCTAssertEqual(metadata?.cart?.cartTotal, "15.50")
+        XCTAssertEqual(metadata?.cart?.cartTotal, "36.50") // 10.00 × 2 + 5.50 × 3
         XCTAssertEqual(metadata?.cart?.cartId, "cart-1")
     }
 
